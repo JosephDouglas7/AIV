@@ -19,4 +19,20 @@ services:
       # Repassa os dispositivos de som (ALSA) para o Pygame e pyttsx3
       - /dev/snd:/dev/snd
     stdin_open: true # Equivalente ao -i do docker run
-    tty: true        # Equivalente ao -t do docker run
+    tty: true        # Equivalente ao -t do docker run 
+
+    #como executar (linux)
+    #Libere o acesso à interface gráfica no seu terminal Linux (necessário uma vez por sessão antes de subir o container) 
+    
+    xhost +local:docker 
+
+    #Construa e inicie o container
+
+    docker compose up --build 
+
+    #Para encerrar e remover o container após fechar a janela do programa 
+
+    docker compose down 
+    
+    
+    
