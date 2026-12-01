@@ -1,0 +1,22 @@
+services:
+  conversor-texto-audio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: conversor-texto-audio:latest
+    container_name: conversor_texto_audio
+    environment:
+      - DISPLAY=${DISPLAY}
+      - PULSE_SERVER=unix:${XDG_RUNTIME_DIR}/pulse/native
+    volumes:
+      # Compartilha o socket gráfico (X11) para o Tkinter funcionar
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # Compartilha o socket do PulseAudio do usuário (opcional, melhora compatibilidade de som)
+      - ${XDG_RUNTIME_DIR}/pulse/native:${XDG_RUNTIME_DIR}/pulse/native:ro
+      # Mapeia o código local para facilitar edições sem precisar dar rebuild a cada mudança
+      - ./IA_voz.py:/app/IA_voz.py
+    devices:
+      # Repassa os dispositivos de som (ALSA) para o Pygame e pyttsx3
+      - /dev/snd:/dev/snd
+    stdin_open: true # Equivalente ao -i do docker run
+    tty: true        # Equivalente ao -t do docker run
