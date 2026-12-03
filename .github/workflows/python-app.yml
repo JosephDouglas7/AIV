@@ -5,9 +5,9 @@ name: Python application
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "IA_voz.py" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "IA_voz.py" ]
 
 permissions:
   contents: read
