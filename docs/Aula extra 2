@@ -1,45 +1,16 @@
-from fastapi import FastAPI, Request, Response, status
-from fastapi.responses import JSONResponse
-from slowapi import Limiter
-from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
-from slowapi.util import get_remote_address
+import http from 'k6/http';
+import { check } from 'k6';
 
-# --- API FastAPI ---
-limiter = Limiter(key_func=get_remote_address, headers_enabled=True)
+export const options = {
+  vus: 30, // 30 usuários virtuais concorrentes
+  duration: '20s',
+  thresholds: {
+    http_req_duration: ['p(95)<300'], // 95% das requisições em menos de 300ms
+    http_req_failed: ['rate<0.01'], // Menos de 1% de falhas
+  },
+};
 
-app = FastAPI(title="Healthcheck Conversor Texto para Áudio")
-app.state.limiter = limiter
-app.add_middleware(SlowAPIMiddleware)
-
-
-@app.exception_handler(RateLimitExceeded)
-async def custom_rate_limit_handler(request: Request, exc: RateLimitExceeded):
-  # Extrai segundos restantes de exc.retry_after quando disponível (fallback: 60s)
-  retry_after = getattr(exc, "retry_after", None)
-  retry_seconds = (
-      max(1, int(retry_after)) if isinstance(retry_after, (int, float)) else 60
-  )
-
-  return JSONResponse(
-      status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-      content={
-          "status": "ERROR",
-          "detail": f"Limite de requisições excedido: {exc.detail}",
-          "retry_after_seconds": retry_seconds,
-      },
-      headers={"Retry-After": str(retry_seconds)},
-  )
-
-
-# Rota sensível / pública protegida com teto de 5 requisições por minuto por IP
-@app.get("/health")
-@limiter.limit("5/minute")
-def health_check(request: Request, response: Response):
-  try:
-    with AIV.connect() as connection:
-      connection.execute(text("SELECT 1"))
-      return {"status": "UP", "checks": {"database": "UP"}}
-  except Exception as exc:
-    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    return {"status": "DOWN", "checks": {"database": "DOWN", "error": str(exc)}}
+export default function () {
+  const res = http.get('http://localhost:8000/health');
+  check(res, { 'status 200': (r) => r.status === 200 });
+}
