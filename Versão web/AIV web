@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acessibilidade: Conversor de Texto para Áudio Suave (PyScript)</title>
+
+  <!-- PyScript (versão estável via CDN) -->
+  <link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css" />
+  <script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
+
+  <style>
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      max-width: 860px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      color: #1f2937;
+      background: #f9fafb;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 140px;
+      padding: 10px;
+      font-size: 1rem;
+      font-family: inherit;
+      border: 1px solid #9ca3af;
+      border-radius: 6px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .row:last-child {
+      margin-bottom: 0;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 260px;
+    }
+    button {
+      padding: 8px 14px;
+      font-size: 0.92rem;
+      border-radius: 6px;
+      border: 1px solid #6b7280;
+      background: #f3f4f6;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #1d4ed8;
+      color: #fff;
+      border-color: #1d4ed8;
+    }
+    button.success {
+      background: #15803d;
+      color: #fff;
+      border-color: #15803d;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 6px 10px;
+      text-align: center;
+    }
+    th {
+      background: #f3f4f6;
+    }
+    .table-wrap {
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .hint {
+      font-size: 0.85rem;
+      color: #4b5563;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    #bloqueio-chrome {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    #status {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #e5e7eb;
+      border-top: 1px solid #9ca3af;
+      padding: 6px 16px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <h2>Acessibilidade: Conversor de Texto para Áudio Suave</h2>
+
+  <div id="bloqueio-chrome">
+    <strong>Acesso restrito ao Google Chrome</strong>
+    <p style="margin: 8px 0 0;">
+      Este aplicativo foi configurado para rodar exclusivamente no navegador <strong>Google Chrome</strong>.
+      Abra esta página no Chrome para utilizar os recursos.
+    </p>
+  </div>
+
+  <div id="app-conteudo">
+    <div class="card">
+      <label for="entrada" class="card-title" style="display:block;">
+        Texto para conversão:
+      </label>
+      <textarea id="entrada" placeholder="Digite ou cole o texto aqui..."></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Configurações de Voz e Suavidade</div>
+      <div class="row">
+        <label for="idioma">Idioma:</label>
+        <select id="idioma">
+          <option value="pt" selected>pt (Português)</option>
+          <option value="en">en (Inglês)</option>
+        </select>
+
+        <label style="margin-left: auto;">
+          <input type="checkbox" id="autoplay" />
+          Reproduzir áudio automaticamente
+        </label>
+      </div>
+
+      <div class="row">
+        <div class="slider-group">
+          <label for="vel">Velocidade (Ritmo):</label>
+          <input type="range" id="vel" min="110" max="200" value="145" />
+          <span id="vel-val">145 ppm (Suave)</span>
+        </div>
+
+        <div class="slider-group">
+          <label for="vol">Volume:</label>
+          <input type="range" id="vol" min="0.3" max="1.0" step="0.05" value="0.90" />
+          <span id="vol-val">90%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-bottom: 14px;">
+      <button id="btn-converter" class="primary">Converter para Áudio</button>
+      <button id="btn-play" disabled>▶ Ouvir Áudio</button>
+      <button id="btn-pause" disabled>⏸ Pausar/Retomar</button>
+      <button id="btn-stop" disabled>⏹ Parar</button>
+      <button id="btn-baixar" class="success" disabled>⬇ Baixar Áudio</button>
+      <button id="btn-grafico" disabled style="margin-left: auto;">Abrir/Atualizar Gráfico</button>
+    </div>
+    <div class="hint">
+      <strong>Como baixar a voz real:</strong> ao clicar em <strong>Baixar Áudio</strong>, escolha <em>"Tela inteira"</em> e marque <em>"Compartilhar também o áudio do sistema"</em>. O Chrome gravará a voz exata configurada acima e baixará <code>audio_texto_suave.webm</code> ao concluir a leitura.
+    </div>
+
+    <div class="card" style="margin-top: 12px;">
+      <div class="card-title">Estatísticas do Texto e Alternativa Textual</div>
+      <div id="resumo"><strong>Resumo:</strong> Nenhum texto processado.</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Caractere / Letra</th>
+              <th>Ocorrências</th>
+              <th>Proporção Relativa (%)</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-corpo"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="card-grafico" style="display: none;">
+      <div class="card-title">Gráfico de Frequência de Letras</div>
+      <div id="grafico-container"></div>
+    </div>
+  </div>
+
+  <div id="status">Verificando navegador...</div>
+
+  <!-- Configuração de pacotes Python no navegador -->
+  <py-config>
+    packages = ["matplotlib"]
+  </py-config>
+
+  <script type="py">
+    import asyncio
+    from collections import Counter
+    import re
+    from pyscript import document, display, window
+    from pyodide.ffi import create_proxy, to_js
+    import matplotlib.pyplot as plt
+
+    ultimo_texto_suave = ""
+    dados_grafico = None
+    gravador_atual = None
+    stream_atual = None
+    chunks_js = None
+    total_bytes_gravados = 0
+    _proxies_ativos = []
+    _urls_download = []
+
+    def registrar_proxy(fn):
+        p = create_proxy(fn)
+        _proxies_ativos.append(p)
+        return p
+
+    def set_status(msg):
+        document.getElementById("status").textContent = msg
+
+    def eh_google_chrome() -> bool:
+        nav = window.navigator
+        ua_data = getattr(nav, "userAgentData", None)
+        if ua_data is not None and hasattr(ua_data, "brands"):
+            brands = [b.brand for b in ua_data.brands]
+            tem_chrome = any(b == "Google Chrome" for b in brands)
+            tem_outro_chromium = any(
+                b in ("Microsoft Edge", "Opera", "Brave", "Vivaldi", "DuckDuckGo", "Whale")
+                for b in brands
+            )
+            if tem_chrome and not tem_outro_chromium:
+                return True
+            if tem_outro_chromium:
+                return False
+
+        ua = str(getattr(nav, "userAgent", "") or "")
+        vendor = str(getattr(nav, "vendor", "") or "")
+        bloqueados = ("Edg/", "OPR/", "Brave", "Vivaldi", "Firefox", "FxiOS", "CriOS")
+        if any(marcador in ua for marcador in bloqueados):
+            return False
+        return ("Chrome/" in ua) and ("Google Inc." in vendor)
+
+    def bloquear_se_nao_for_chrome() -> bool:
+        if eh_google_chrome():
+            return False
+
+        document.getElementById("app-conteudo").style.display = "none"
+        document.getElementById("bloqueio-chrome").style.display = "block"
+        set_status("Bloqueado: este aplicativo roda apenas no Google Chrome.")
+        return True
+
+    def suavizar_texto(texto: str) -> str:
+        texto_tratado = re.sub(r"\n+", ". ", texto)
+        texto_tratado = re.sub(r"([,.!?;:])(?=[^\s])", r"\1 ", texto_tratado)
+        texto_tratado = re.sub(r"\s+", " ", texto_tratado).strip()
+        return texto_tratado
+
+    def detectar_idioma_simples(texto: str) -> str:
+        palavras = set(re.findall(r"[a-zà-ú]+", texto.lower()))
+        pt_markers = {"que", "não", "para", "com", "uma", "por", "mais", "como", "dos", "das", "você", "ção"}
+        en_markers = {"the", "and", "for", "with", "that", "this", "from", "are", "you", "not", "have"}
+        pt_hits = len(palavras & pt_markers) + (1 if re.search(r"[ãõçáéíóúâêô]", texto.lower()) else 0)
+        en_hits = len(palavras & en_markers)
+        if pt_hits > en_hits and pt_hits >= 2:
+            return "pt"
+        if en_hits > pt_hits and en_hits >= 2:
+            return "en"
+        return ""
+
+    def escolher_voz(idioma: str):
+        synth = window.speechSynthesis
+        voices = synth.getVoices()
+        if not voices:
+            return None
+
+        prioridades_pt = ["francisca", "helena", "maria", "lucia", "brazil", "pt-br", "pt"]
+        prioridades_en = ["jenny", "aria", "zira", "hazel", "susan", "en-us", "en"]
+        termos = prioridades_pt if idioma == "pt" else prioridades_en
+
+        for termo in termos:
+            for v in voices:
+                alvo = f"{v.name} {v.lang}".lower()
+                if termo in alvo:
+                    return v
+
+        for v in voices:
+            if v.lang.lower().startswith(idioma):
+                return v
+        return voices[0]
+
+    def disparar_download_blob(blob, nome_arquivo: str):
+        url = window.URL.createObjectURL(blob)
+        _urls_download.append(url)
+        link = document.createElement("a")
+        link.href = url
+        link.download = nome_arquivo
+        link.style.display = "none"
+        document.body.appendChild(link)
+        link.click()
+
+    async def finalizar_gravacao_com_atraso():
+        global gravador_atual
+        await asyncio.sleep(0.4)
+        try:
+            if gravador_atual is not None and gravador_atual.state != "inactive":
+                gravador_atual.requestData()
+                gravador_atual.stop()
+        except Exception:
+            pass
+
+    def cancelar_gravacao_imediata():
+        global gravador_atual, stream_atual, chunks_js, total_bytes_gravados
+        chunks_js = None
+        total_bytes_gravados = 0
+        try:
+            if gravador_atual is not None and gravador_atual.state != "inactive":
+                gravador_atual.stop()
+        except Exception:
+            pass
+        try:
+            if stream_atual is not None:
+                for faixa in stream_atual.getTracks():
+                    faixa.stop()
+        except Exception:
+            pass
+        gravador_atual = None
+        stream_atual = None
+
+    def falar_texto(texto: str, gravando: bool = False):
+        if bloquear_se_nao_for_chrome():
+            return
+
+        synth = window.speechSynthesis
+        synth.cancel()
+
+        idioma = document.getElementById("idioma").value
+        vel_ppm = int(document.getElementById("vel").value)
+        volume = float(document.getElementById("vol").value)
+        rate = max(0.5, min(1.8, vel_ppm / 150.0))
+
+        utterance = window.SpeechSynthesisUtterance.new(texto)
+        utterance.lang = "pt-BR" if idioma == "pt" else "en-US"
+        utterance.rate = rate
+        utterance.volume = volume
+
+        voz = escolher_voz(idioma)
+        if voz is not None:
+            utterance.voice = voz
+
+        def on_start(event):
+            document.getElementById("btn-pause").disabled = False
+            document.getElementById("btn-stop").disabled = False
+            set_status("Gravando voz real..." if gravando else "Reproduzindo áudio no navegador...")
+
+        def on_end(event):
+            document.getElementById("btn-pause").disabled = True
+            document.getElementById("btn-stop").disabled = True
+            if gravando:
+                asyncio.ensure_future(finalizar_gravacao_com_atraso())
+            else:
+                set_status("Reprodução concluída.")
+
+        def on_error(event):
+            document.getElementById("btn-pause").disabled = True
+            document.getElementById("btn-stop").disabled = True
+            if gravando:
+                cancelar_gravacao_imediata()
+            set_status("Erro ao sintetizar áudio no navegador.")
+
+        utterance.onstart = registrar_proxy(on_start)
+        utterance.onend = registrar_proxy(on_end)
+        utterance.onerror = registrar_proxy(on_error)
+
+        synth.speak(utterance)
+
+    async def on_baixar_audio(event):
+        global gravador_atual, stream_atual, chunks_js, total_bytes_gravados
+        if bloquear_se_nao_for_chrome() or not ultimo_texto_suave:
+            return
+
+        media_devices = getattr(window.navigator, "mediaDevices", None)
+        if media_devices is None or not hasattr(media_devices, "getDisplayMedia") or not hasattr(window, "MediaRecorder"):
+            set_status("Captura de áudio do sistema não suportada neste ambiente.")
+            return
+
+        try:
+            set_status("Escolha 'Tela inteira' e marque 'Compartilhar também o áudio do sistema'...")
+            opcoes = to_js({
+                "video": True,
+                "audio": {
+                    "echoCancellation": False,
+                    "noiseSuppression": False,
+                    "autoGainControl": False,
+                },
+                "systemAudio": "include",
+                "preferCurrentTab": False,
+            })
+            stream = await media_devices.getDisplayMedia(opcoes)
+            faixas_audio = stream.getAudioTracks()
+
+            if len(faixas_audio) == 0:
+                for f in stream.getTracks():
+                    f.stop()
+                set_status("Áudio do sistema não marcado. Marque o compartilhamento de áudio e tente novamente.")
+                return
+
+            chunks_js = window.Array.new()
+            total_bytes_gravados = 0
+            stream_atual = stream
+            audio_stream = window.MediaStream.new(faixas_audio)
+
+            mime_preferido = (
+                "audio/webm;codecs=opus"
+                if window.MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+                else "audio/webm"
+            )
+            recorder = window.MediaRecorder.new(audio_stream, to_js({"mimeType": mime_preferido}))
+            gravador_atual = recorder
+
+            def on_data(ev):
+                global total_bytes_gravados
+                if ev.data and ev.data.size > 0:
+                    chunks_js.push(ev.data)
+                    total_bytes_gravados += int(ev.data.size)
+
+            def on_stop_rec(ev):
+                global gravador_atual, stream_atual
+                try:
+                    for f in stream.getTracks():
+                        f.stop()
+                except Exception:
+                    pass
+                gravador_atual = None
+                stream_atual = None
+
+                if chunks_js is not None and int(chunks_js.length) > 0 and total_bytes_gravados > 0:
+                    mime = recorder.mimeType or "audio/webm"
+                    blob = window.Blob.new(chunks_js, to_js({"type": mime}))
+                    disparar_download_blob(blob, "audio_texto_suave.webm")
+                    set_status("Áudio baixado com sucesso (audio_texto_suave.webm).")
+                else:
+                    set_status("Nenhum áudio foi gravado. Verifique se o áudio do sistema está ativo.")
+
+            recorder.ondataavailable = registrar_proxy(on_data)
+            recorder.onstop = registrar_proxy(on_stop_rec)
+            recorder.start(200)
+            await asyncio.sleep(0.25)
+            falar_texto(ultimo_texto_suave, gravando=True)
+
+        except Exception as e:
+            cancelar_gravacao_imediata()
+            set_status(f"Gravação cancelada ou indisponível: {e}")
+
+    def atualizar_estatisticas(texto: str):
+        global dados_grafico
+        tbody = document.getElementById("tabela-corpo")
+        tbody.innerHTML = ""
+
+        letras = [c.lower() for c in texto if c.isalpha()]
+        contagem = Counter(letras)
+
+        if not contagem:
+            document.getElementById("resumo").innerHTML = (
+                "<strong>Resumo:</strong> O texto não contém caracteres alfabéticos."
+            )
+            dados_grafico = None
+            document.getElementById("btn-grafico").disabled = True
+            return
+
+        total_palavras = len(texto.split())
+        total_letras = len(letras)
+        media_freq = sum(contagem.values()) / len(contagem)
+
+        document.getElementById("resumo").innerHTML = (
+            f"<strong>Resumo:</strong> {total_palavras} palavras | "
+            f"{total_letras} letras | Média por letra: {media_freq:.1f}"
+        )
+
+        for letra, qtd in contagem.most_common():
+            pct = (qtd / total_letras) * 100
+            tr = document.createElement("tr")
+            tr.innerHTML = f"<td>{letra.upper()}</td><td>{qtd}</td><td>{pct:.2f}%</td>"
+            tbody.appendChild(tr)
+
+        dados_grafico = (contagem, total_palavras, total_letras)
+        document.getElementById("btn-grafico").disabled = False
+
+    def exibir_grafico(event=None):
+        if bloquear_se_nao_for_chrome() or not dados_grafico:
+            return
+        try:
+            contagem, total_palavras, total_letras = dados_grafico
+            media_freq = sum(contagem.values()) / len(contagem)
+
+            container = document.getElementById("grafico-container")
+            while container.firstChild:
+                container.removeChild(container.firstChild)
+
+            document.getElementById("card-grafico").style.display = "block"
+
+            fig = plt.figure(figsize=(8, 4))
+            ax = fig.add_subplot(111)
+            ax.bar(list(contagem.keys()), list(contagem.values()), color="forestgreen")
+            ax.axhline(
+                y=media_freq,
+                color="firebrick",
+                linestyle="--",
+                linewidth=1.5,
+                label=f"Média: {media_freq:.1f}",
+            )
+            ax.set_title(f"Frequência de Letras (Palavras: {total_palavras} | Letras: {total_letras})")
+            ax.set_xlabel("Letras")
+            ax.set_ylabel("Ocorrências")
+            ax.legend()
+            fig.tight_layout()
+
+            display(fig, target="grafico-container", append=False)
+            plt.close(fig)
+            set_status("Gráfico atualizado com sucesso.")
+        except Exception as e:
+            set_status(f"Erro ao gerar gráfico: {e}")
+
+    def on_vel_change(event):
+        val = int(float(document.getElementById("vel").value))
+        sufixo = " (Suave)" if val == 145 else ""
+        document.getElementById("vel-val").textContent = f"{val} ppm{sufixo}"
+
+    def on_vol_change(event):
+        pct = int(float(document.getElementById("vol").value) * 100)
+        document.getElementById("vol-val").textContent = f"{pct}%"
+
+    def on_converter(event):
+        global ultimo_texto_suave
+        if bloquear_se_nao_for_chrome():
+            return
+
+        texto_original = document.getElementById("entrada").value.strip()
+        if not texto_original:
+            window.alert("Por favor, digite algum texto antes de converter.")
+            document.getElementById("entrada").focus()
+            return
+
+        idioma = document.getElementById("idioma").value
+        detectado = detectar_idioma_simples(texto_original)
+        if idioma == "en" and detectado == "pt":
+            window.alert("O texto parece estar em Português, mas Inglês está selecionado.")
+            return
+        if idioma == "pt" and detectado == "en":
+            window.alert("O texto parece estar em Inglês, mas Português está selecionado.")
+            return
+
+        ultimo_texto_suave = suavizar_texto(texto_original)
+        atualizar_estatisticas(texto_original)
+
+        document.getElementById("btn-play").disabled = False
+        document.getElementById("btn-baixar").disabled = False
+        set_status("Texto processado e estatísticas atualizadas.")
+
+        if document.getElementById("autoplay").checked:
+            falar_texto(ultimo_texto_suave, gravando=False)
+
+    def on_play(event):
+        if ultimo_texto_suave:
+            falar_texto(ultimo_texto_suave, gravando=False)
+
+    def on_pause(event):
+        if bloquear_se_nao_for_chrome():
+            return
+        synth = window.speechSynthesis
+        if synth.speaking and not synth.paused:
+            synth.pause()
+            set_status("Áudio pausado.")
+        elif synth.paused:
+            synth.resume()
+            set_status("Reproduzindo áudio no navegador...")
+
+    def on_stop(event):
+        if bloquear_se_nao_for_chrome():
+            return
+        window.speechSynthesis.cancel()
+        cancelar_gravacao_imediata()
+        document.getElementById("btn-pause").disabled = True
+        document.getElementById("btn-stop").disabled = True
+        set_status("Reprodução interrompida.")
+
+    if not bloquear_se_nao_for_chrome():
+        document.getElementById("vel").addEventListener("input", registrar_proxy(on_vel_change))
+        document.getElementById("vol").addEventListener("input", registrar_proxy(on_vol_change))
+        document.getElementById("btn-converter").addEventListener("click", registrar_proxy(on_converter))
+        document.getElementById("btn-play").addEventListener("click", registrar_proxy(on_play))
+        document.getElementById("btn-pause").addEventListener("click", registrar_proxy(on_pause))
+        document.getElementById("btn-stop").addEventListener("click", registrar_proxy(on_stop))
+        document.getElementById("btn-baixar").addEventListener("click", registrar_proxy(on_baixar_audio))
+        document.getElementById("btn-grafico").addEventListener("click", registrar_proxy(exibir_grafico))
+
+        window.speechSynthesis.getVoices()
+        set_status("Pronto.")
+  </script>
+</body>
+</html>
