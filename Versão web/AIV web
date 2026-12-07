@@ -150,6 +150,8 @@
           <option value="en">en (Inglês)</option>
         </select>
 
+        <span id="plataforma-badge" class="hint" style="margin-top: 0;">Sistema: detectando...</span>
+
         <label style="margin-left: auto;">
           <input type="checkbox" id="autoplay" />
           Reproduzir áudio automaticamente
@@ -180,7 +182,7 @@
       <button id="btn-grafico" disabled style="margin-left: auto;">Abrir/Atualizar Gráfico</button>
     </div>
     <div class="hint">
-      <strong>Como baixar a voz real:</strong> ao clicar em <strong>Baixar Áudio</strong>, escolha <em>"Tela inteira"</em> e marque <em>"Compartilhar também o áudio do sistema"</em>. O Chrome gravará a voz exata configurada acima e baixará <code>audio_texto_suave.webm</code> ao concluir a leitura.
+      <strong>Como baixar a voz real (Windows e Linux):</strong> ao clicar em <strong>Baixar Áudio</strong>, escolha <em>"Tela inteira"</em> e marque para compartilhar o áudio do sistema/desktop quando disponível. O Chrome gravará a voz configurada e baixará <code>audio_texto_suave.webm</code> ao concluir a leitura.
     </div>
 
     <div class="card" style="margin-top: 12px;">
@@ -238,6 +240,24 @@
     def set_status(msg):
         document.getElementById("status").textContent = msg
 
+    def detectar_plataforma() -> str:
+        nav = window.navigator
+        ua_data = getattr(nav, "userAgentData", None)
+        if ua_data is not None and hasattr(ua_data, "platform"):
+            plat = str(getattr(ua_data, "platform", "") or "").lower()
+            if "win" in plat:
+                return "Windows"
+            if "linux" in plat or "x11" in plat:
+                return "Linux"
+
+        ua = str(getattr(nav, "userAgent", "") or "").lower()
+        platform_str = str(getattr(nav, "platform", "") or "").lower()
+        if "win" in ua or "win" in platform_str:
+            return "Windows"
+        if "linux" in ua or "x11" in ua or "linux" in platform_str or "x11" in platform_str:
+            return "Linux"
+        return "Desktop"
+
     def eh_google_chrome() -> bool:
         nav = window.navigator
         ua_data = getattr(nav, "userAgentData", None)
@@ -293,8 +313,8 @@
         if not voices:
             return None
 
-        prioridades_pt = ["francisca", "helena", "maria", "lucia", "brazil", "pt-br", "pt"]
-        prioridades_en = ["jenny", "aria", "zira", "hazel", "susan", "en-us", "en"]
+        prioridades_pt = ["francisca", "helena", "maria", "lucia", "brazil", "portuguese", "pt-br", "pt"]
+        prioridades_en = ["jenny", "aria", "zira", "hazel", "susan", "english", "en-us", "en-gb", "en"]
         termos = prioridades_pt if idioma == "pt" else prioridades_en
 
         for termo in termos:
@@ -393,35 +413,54 @@
 
         synth.speak(utterance)
 
+    def construir_opcoes_captura(plataforma: str):
+        audio_cfg = {
+            "echoCancellation": False,
+            "noiseSuppression": False,
+            "autoGainControl": False,
+        }
+        if plataforma == "Windows":
+            return to_js({
+                "video": True,
+                "audio": audio_cfg,
+                "systemAudio": "include",
+                "preferCurrentTab": False,
+            })
+        # Linux (PulseAudio / PipeWire)
+        return to_js({
+            "video": True,
+            "audio": audio_cfg,
+            "systemAudio": "include",
+            "preferCurrentTab": False,
+        })
+
     async def on_baixar_audio(event):
         global gravador_atual, stream_atual, chunks_js, total_bytes_gravados
         if bloquear_se_nao_for_chrome() or not ultimo_texto_suave:
             return
 
+        plataforma = detectar_plataforma()
         media_devices = getattr(window.navigator, "mediaDevices", None)
         if media_devices is None or not hasattr(media_devices, "getDisplayMedia") or not hasattr(window, "MediaRecorder"):
-            set_status("Captura de áudio do sistema não suportada neste ambiente.")
+            set_status(f"Captura de áudio não suportada neste ambiente ({plataforma}).")
             return
 
         try:
-            set_status("Escolha 'Tela inteira' e marque 'Compartilhar também o áudio do sistema'...")
-            opcoes = to_js({
-                "video": True,
-                "audio": {
-                    "echoCancellation": False,
-                    "noiseSuppression": False,
-                    "autoGainControl": False,
-                },
-                "systemAudio": "include",
-                "preferCurrentTab": False,
-            })
+            set_status(f"[{plataforma}] Escolha 'Tela inteira' e habilite o compartilhamento de áudio...")
+            opcoes = construir_opcoes_captura(plataforma)
             stream = await media_devices.getDisplayMedia(opcoes)
             faixas_audio = stream.getAudioTracks()
 
             if len(faixas_audio) == 0:
                 for f in stream.getTracks():
                     f.stop()
-                set_status("Áudio do sistema não marcado. Marque o compartilhamento de áudio e tente novamente.")
+                if plataforma == "Linux":
+                    set_status(
+                        "No Linux, o Chrome pode não expor áudio do sistema em algumas sessões. "
+                        "Você ainda pode ouvir o áudio normalmente pelo botão 'Ouvir Áudio'."
+                    )
+                else:
+                    set_status("Áudio do sistema não marcado. Marque o compartilhamento de áudio e tente novamente.")
                 return
 
             chunks_js = window.Array.new()
@@ -469,7 +508,7 @@
 
         except Exception as e:
             cancelar_gravacao_imediata()
-            set_status(f"Gravação cancelada ou indisponível: {e}")
+            set_status(f"Gravação cancelada ou indisponível ({plataforma}): {e}")
 
     def atualizar_estatisticas(texto: str):
         global dados_grafico
@@ -604,6 +643,9 @@
         set_status("Reprodução interrompida.")
 
     if not bloquear_se_nao_for_chrome():
+        plataforma_atual = detectar_plataforma()
+        document.getElementById("plataforma-badge").textContent = f"Sistema: {plataforma_atual}"
+
         document.getElementById("vel").addEventListener("input", registrar_proxy(on_vel_change))
         document.getElementById("vol").addEventListener("input", registrar_proxy(on_vol_change))
         document.getElementById("btn-converter").addEventListener("click", registrar_proxy(on_converter))
@@ -614,7 +656,7 @@
         document.getElementById("btn-grafico").addEventListener("click", registrar_proxy(exibir_grafico))
 
         window.speechSynthesis.getVoices()
-        set_status("Pronto.")
+        set_status(f"Pronto ({plataforma_atual}).")
   </script>
 </body>
 </html>
